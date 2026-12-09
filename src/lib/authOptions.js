@@ -87,6 +87,31 @@ export const authOptions = {
           token.clubId = user.clubId ?? null
           token.clubLoginId = user.clubLoginId ?? null
           token.specialPermissions = user.specialPermissions ?? []
+        } else if (token?.email) {
+          try {
+            const [userRows, perms] = await Promise.all([
+              query(
+                `SELECT role, department, administration, designation, is_deleted FROM user WHERE email = ? LIMIT 1`,
+                [token.email]
+              ),
+              getFacultySpecialPermissions(token.email, { throwOnError: true }),
+            ])
+
+            token.specialPermissions = perms
+
+            if (userRows && userRows.length > 0 && !userRows[0].is_deleted) {
+              const numericRole = parseInt(userRows[0].role, 10)
+              if (!isNaN(numericRole)) {
+                token.numericRole = numericRole
+                token.role = Object.keys(ROLES).find((key) => ROLES[key] === numericRole) || token.role
+              }
+              token.department = userRows[0].department
+              token.administration = userRows[0].administration
+              token.designation = userRows[0].designation
+            }
+          } catch (error) {
+            console.error('Error refreshing JWT session data:', error)
+          }
         }
         return token
       },

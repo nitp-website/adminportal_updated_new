@@ -21,6 +21,7 @@ import React, { useState, useMemo, useEffect } from 'react'
 import { AddAttachments } from './../common-props/add-attachment'
 import { handleNewAttachments } from './../common-props/add-attachment'
 import { administrationList, depList, notice_sub_types } from './../../../lib/const'
+import { NON_NOTICE_PERMISSIONS } from '@/lib/specialPermissionsConfig'
 
 // Helper function to get default close date (1 month from now)
 const getDefaultCloseDate = () => {
@@ -35,7 +36,7 @@ const getTodayDate = () => {
     return today.toISOString().split('T')[0]
 }
 
-export const AddForm = ({ handleClose, modal }) => {
+export const AddForm = ({ handleClose, modal, specialPermissions }) => {
     const { data: session } = useSession()
     const [submitting, setSubmitting] = useState(false)
 
@@ -62,9 +63,12 @@ export const AddForm = ({ handleClose, modal }) => {
             baseKeys.push('exam');
         }
 
-        const special = (session.user.specialPermissions || [])
-            .map((p) => String(p).toLowerCase())
-            .filter((p) => !['events', 'guest-lectures', 'institute-lectures'].includes(p));
+        const sourcePerms = Array.isArray(specialPermissions)
+            ? specialPermissions
+            : (session.user.specialPermissions || []);
+        const special = sourcePerms
+            .map((p) => String(p).toLowerCase().trim())
+            .filter((p) => p && !NON_NOTICE_PERMISSIONS.includes(p));
         const combinedKeys = Array.from(new Set([...baseKeys, ...special]));
 
         const labelMap = {
@@ -88,7 +92,7 @@ export const AddForm = ({ handleClose, modal }) => {
             key,
             label: labelMap[key] || administrationList.get(key) || (key.charAt(0).toUpperCase() + key.slice(1))
         }));
-    }, [session]);
+    }, [session, specialPermissions]);
 
     const initialType = allowedNoticeTypes[0]?.key || (
         session?.user?.role === 'ACADEMIC_ADMIN' ? 'academics' : 

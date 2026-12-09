@@ -7,7 +7,7 @@ import { invalidatePublicationsCache } from '@/lib/publicationsCache';
 import { PUBLICATION_TYPES } from '../../../lib/const'
 
 import { notice_sub_types } from '@/lib/const';
-import { getFacultySpecialPermissions } from '@/lib/specialPermissions';
+import { resolveUserSpecialPermissions } from '@/lib/specialPermissions';
 export async function PUT(request) {
   try {
     // Use original authentication for now
@@ -159,11 +159,7 @@ export async function PUT(request) {
 
 
 
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const currentType = noticeData.notice_type?.toLowerCase();
       const targetType = (params.data.notice_type || noticeData.notice_type)?.toLowerCase();
@@ -304,11 +300,7 @@ export async function PUT(request) {
     }
 
     if (type === 'guest_lecture') {
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const canUpdateGuestLecture = 
         session.user.role === 'SUPER_ADMIN' ||
@@ -359,11 +351,7 @@ export async function PUT(request) {
     }
 
     if (type === 'institute_lecture') {
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const canUpdateInstituteLecture = 
         session.user.role === 'SUPER_ADMIN' ||
@@ -410,11 +398,7 @@ export async function PUT(request) {
     }
 
     if (type === 'event') {
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const canUpdateEvent = 
         session.user.role === 'SUPER_ADMIN' ||
@@ -487,11 +471,7 @@ export async function PUT(request) {
       }
 
       const existing = existingRows[0];
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const achievementDept = (params.data.department || existing.department)?.trim().toLowerCase();
       const userDept = session.user.department?.trim().toLowerCase();

@@ -1,3 +1,10 @@
+export const NON_NOTICE_PERMISSIONS = [
+  'events',
+  'guest-lectures',
+  'institute-lectures',
+  'department-achievements',
+];
+
 export const PERMISSION_CONFIG = [
   { key: 'academics', label: 'Academic Notices', description: 'Academic circulars, curriculum notices, semester announcements', color: '#673ab7' },
   { key: 'department', label: 'Department Notices', description: 'Department-specific circulars, student and faculty announcements', color: '#e65100' },

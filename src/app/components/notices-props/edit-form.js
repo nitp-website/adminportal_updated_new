@@ -26,6 +26,7 @@ import { ConfirmDelete } from './confirm-delete'
 import { AddAttachments } from './../common-props/add-attachment'
 import { handleNewAttachments } from './../common-props/add-attachment'
 import { administrationList, depList, notice_sub_types } from '@/lib/const'
+import { NON_NOTICE_PERMISSIONS } from '@/lib/specialPermissionsConfig'
 
 // Helper function to format dates for edit form
 const formatDateForInput = (dateValue) => {
@@ -58,7 +59,7 @@ const formatDateForInput = (dateValue) => {
     // Return in YYYY-MM-DD format for input[type="date"]
     return date.toISOString().split('T')[0]
 }
-export const EditForm = ({ data, handleClose, modal }) => {
+export const EditForm = ({ data, handleClose, modal, specialPermissions }) => {
     const deleteArray = useRef([])
     const { data: session } = useSession()
     const [submitting, setSubmitting] = useState(false)
@@ -150,9 +151,12 @@ export const EditForm = ({ data, handleClose, modal }) => {
             baseKeys.push('exam');
         }
 
-        const special = (session.user.specialPermissions || [])
-            .map((p) => String(p).toLowerCase())
-            .filter((p) => !['events', 'guest-lectures', 'institute-lectures'].includes(p));
+        const sourcePerms = Array.isArray(specialPermissions)
+            ? specialPermissions
+            : (session.user.specialPermissions || []);
+        const special = sourcePerms
+            .map((p) => String(p).toLowerCase().trim())
+            .filter((p) => p && !NON_NOTICE_PERMISSIONS.includes(p));
         const combinedKeys = Array.from(new Set([...baseKeys, ...special]));
 
         // Always make sure the current notice's type is present in options
@@ -181,7 +185,7 @@ export const EditForm = ({ data, handleClose, modal }) => {
             key,
             label: labelMap[key] || administrationList.get(key) || (key.charAt(0).toUpperCase() + key.slice(1))
         }));
-    }, [session, data?.notice_type]);
+    }, [session, data?.notice_type, specialPermissions]);
 
     // If selected notice type or predefined data has sub types, this returns the subtypes or null/undefined (Array or undefined).
     const currentNoticeSubTypes = useMemo(() => {

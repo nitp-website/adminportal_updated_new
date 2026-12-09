@@ -9,7 +9,7 @@ import { invalidateProfileIfNeeded, invalidateUserProfile } from '@/lib/profileC
 import { notice_sub_types } from '@/lib/const';
 import { invalidatePublicationsCache } from '@/lib/publicationsCache'
 
-import { getFacultySpecialPermissions } from '@/lib/specialPermissions'
+import { resolveUserSpecialPermissions } from '@/lib/specialPermissions'
 
 export async function POST(request) {
   const session = await getServerSession(authOptions)
@@ -31,11 +31,7 @@ export async function POST(request) {
       console.log('Notice department:', params.data.department)
       console.log('Notice type:', params.data.notice_type)
       
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const targetType = params.data.notice_type?.toLowerCase();
 
@@ -183,11 +179,7 @@ export async function POST(request) {
     }
 
     if (type === 'guest_lecture') {
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const canCreateGuestLecture = 
         session.user.role === 'SUPER_ADMIN' ||
@@ -231,11 +223,7 @@ export async function POST(request) {
     }
 
     if (type === 'institute_lecture') {
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const canCreateInstituteLecture = 
         session.user.role === 'SUPER_ADMIN' ||
@@ -276,11 +264,7 @@ export async function POST(request) {
     }
 
     if (type === 'event') {
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const canCreateEvent = 
         session.user.role === 'SUPER_ADMIN' ||
@@ -321,11 +305,7 @@ export async function POST(request) {
     }
 
     if (type === 'department_achievement' || type === 'achievement') {
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const achievementDept = params.data?.department?.trim().toLowerCase();
       const userDept = session.user.department?.trim().toLowerCase();

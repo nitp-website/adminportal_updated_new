@@ -1,5 +1,5 @@
 import { query } from '@/lib/db';
-export { PERMISSION_CONFIG } from './specialPermissionsConfig';
+export { PERMISSION_CONFIG, NON_NOTICE_PERMISSIONS } from './specialPermissionsConfig';
 
 /**
  * Retrieves the list of all faculty special permissions from the database.
@@ -26,7 +26,7 @@ export async function getAllSpecialPermissions() {
 /**
  * Gets specific permissions for a user email from the database.
  */
-export async function getFacultySpecialPermissions(email) {
+export async function getFacultySpecialPermissions(email, { throwOnError = false } = {}) {
   if (!email) return [];
   const normalizedEmail = email.toLowerCase().trim();
 
@@ -40,10 +40,13 @@ export async function getFacultySpecialPermissions(email) {
       const perms = typeof rows[0].permissions === 'string'
         ? JSON.parse(rows[0].permissions)
         : rows[0].permissions;
-      return Array.isArray(perms) ? perms : [];
+      return Array.isArray(perms)
+        ? perms.map((p) => String(p).toLowerCase().trim()).filter(Boolean)
+        : [];
     }
   } catch (err) {
     console.error('[SpecialPermissions] Error querying email permissions:', err);
+    if (throwOnError) throw err;
   }
 
   return [];
@@ -75,6 +78,26 @@ export async function deleteFacultySpecialPermissions(email) {
   if (!email) return;
   const normalizedEmail = email.toLowerCase().trim();
   await query(`DELETE FROM faculty_notice_permissions WHERE LOWER(email) = ?`, [normalizedEmail]);
+}
+
+/**
+ * Resolves authoritative special permissions for a session, preferring live DB state
+ * and falling back to session permissions only if the DB query fails.
+ */
+export async function resolveUserSpecialPermissions(session) {
+  const sessionPerms = Array.isArray(session?.user?.specialPermissions)
+    ? session.user.specialPermissions.map((p) => String(p).toLowerCase().trim()).filter(Boolean)
+    : [];
+
+  if (!session?.user?.email) {
+    return sessionPerms;
+  }
+
+  try {
+    return await getFacultySpecialPermissions(session.user.email, { throwOnError: true });
+  } catch (err) {
+    return sessionPerms;
+  }
 }
 
 /**

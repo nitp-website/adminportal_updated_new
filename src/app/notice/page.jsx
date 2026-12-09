@@ -8,6 +8,7 @@ import Loading from '../components/loading'
 import Sign from '../components/signin'
 import Unauthorise from '../components/unauthorise'
 import { useEffect, useState } from 'react'
+import { NON_NOTICE_PERMISSIONS } from '@/lib/specialPermissionsConfig'
 
 const Wrap = styled.div`
     width: 90%;
@@ -18,6 +19,7 @@ const Wrap = styled.div`
 export default function Page() {
     const [isLoading, setIsLoading] = useState(true)
     const [entries, setEntries] = useState([])
+    const [freshSpecialPerms, setFreshSpecialPerms] = useState(null)
     const [hasDelegatedAccess, setHasDelegatedAccess] = useState(false)
     const { data: session, status } = useSession()
 
@@ -32,25 +34,23 @@ export default function Page() {
                     : [];
 
                 try {
-                    const permRes = await fetch('/api/special-permissions');
+                    const permRes = await fetch('/api/special-permissions', { cache: 'no-store' });
                     if (permRes.ok) {
                         const permData = await permRes.json();
                         if (permData && Array.isArray(permData.permissions)) {
-                            specialPerms = Array.from(new Set([...specialPerms, ...permData.permissions]));
+                            specialPerms = permData.permissions;
+                            setFreshSpecialPerms(permData.permissions);
                         }
                     }
                 } catch (e) {
                     console.error("Could not fetch fresh special permissions:", e);
                 }
 
-                const NON_NOTICE_PERMISSIONS = ['events', 'guest-lectures', 'institute-lectures'];
                 const noticeSpecialPerms = specialPerms
-                    .map((p) => String(p).toLowerCase())
-                    .filter((p) => !NON_NOTICE_PERMISSIONS.includes(p));
+                    .map((p) => String(p).toLowerCase().trim())
+                    .filter((p) => p && !NON_NOTICE_PERMISSIONS.includes(p));
 
-                if (noticeSpecialPerms.length > 0) {
-                    setHasDelegatedAccess(true);
-                }
+                setHasDelegatedAccess(noticeSpecialPerms.length > 0);
 
                 let baseTypes = [];
                 if (userRole === "SUPER_ADMIN") {
@@ -68,6 +68,12 @@ export default function Page() {
                 const combinedTypes = Array.from(
                     new Set([...baseTypes, ...noticeSpecialPerms])
                 );
+
+                if (userRole !== "SUPER_ADMIN" && combinedTypes.length === 0) {
+                    setEntries([]);
+                    setIsLoading(false);
+                    return;
+                }
 
                 let body = { from: 0, to: 15, type: "between" };
 
@@ -122,11 +128,15 @@ export default function Page() {
         return <Sign />
     }
 
+    if (isLoading) {
+        return <Loading />
+    }
+
+    const activeSpecialPerms = freshSpecialPerms ?? session?.user?.specialPermissions ?? [];
     const hasSpecialPerms =
-        ((session?.user?.specialPermissions || []).some(
-            (p) => !['events', 'guest-lectures', 'institute-lectures'].includes(String(p).toLowerCase())
-        )) ||
-        hasDelegatedAccess;
+        activeSpecialPerms.some(
+            (p) => !NON_NOTICE_PERMISSIONS.includes(String(p).toLowerCase().trim())
+        ) || hasDelegatedAccess;
 
     // Handle authenticated state
     if (
@@ -143,7 +153,7 @@ export default function Page() {
                     {isLoading ? (
                         <LoadAnimation />
                     ) : (
-                        <DataDisplay data={entries} />
+                        <DataDisplay data={entries} specialPermissions={activeSpecialPerms} />
                     )}
                 </Wrap>
             </Layout>
