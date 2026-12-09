@@ -23,6 +23,7 @@ import SchoolIcon from '@mui/icons-material/School'
 import RecordVoiceOverIcon from '@mui/icons-material/RecordVoiceOver'
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents'
 import { ROLES } from '@/lib/roles'
+import { NON_NOTICE_PERMISSIONS } from '@/lib/specialPermissionsConfig'
 import { useFacultyData } from '@/context/FacultyDataContext'
 
 const StyledHeader = styled.header`
@@ -239,7 +240,7 @@ export default function Header() {
     const specialPerms = (session?.user?.specialPermissions || []).map((p) => String(p).toLowerCase())
 
     // If user has special notice permissions and doesn't already have 'Notice' in their menu
-    const hasNoticePerms = specialPerms.some((p) => !['events', 'guest-lectures', 'institute-lectures', 'department-achievements'].includes(p))
+    const hasNoticePerms = specialPerms.some((p) => !NON_NOTICE_PERMISSIONS.includes(p))
     if (hasNoticePerms && !items.some((item) => item.href === '/notice')) {
       items.push({ text: 'Notice', href: '/notice', icon: <NotificationsIcon /> })
     }

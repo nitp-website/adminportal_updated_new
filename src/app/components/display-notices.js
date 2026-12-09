@@ -38,6 +38,7 @@ import Filter from './common-props/filter'
 import TablePaginationActions from './common-props/TablePaginationActions'
 import ViewDetailsModal from './view-details-modal'
 import { ConfirmDelete } from './notices-props/confirm-delete'
+import { NON_NOTICE_PERMISSIONS } from '@/lib/specialPermissionsConfig'
 
 // Helper function to sort notices deterministically
 const sortNotices = (noticesList, sortKey, sortDirection) => {
@@ -126,12 +127,12 @@ const formatDate = (dateValue) => {
 }
 
 // Determines whether the current user has permission to edit/delete a given notice
-const canUserManageNotice = (notice, session) => {
+const canUserManageNotice = (notice, session, effectiveSpecialPerms = []) => {
     if (!session?.user) return false;
     if (session.user.role === 'SUPER_ADMIN') return true;
 
     const nType = notice.notice_type?.toLowerCase();
-    const specialPerms = (session.user.specialPermissions || []).map((p) => String(p).toLowerCase());
+    const specialPerms = (effectiveSpecialPerms || []).map((p) => String(p).toLowerCase().trim());
 
     // 1. Granted via special permissions
     if (specialPerms.includes(nType)) return true;
@@ -159,7 +160,7 @@ const canUserManageNotice = (notice, session) => {
     return false;
 };
 
-const Notice = ({ detail, isSelected, onToggleSelect, canManage }) => {
+const Notice = ({ detail, isSelected, onToggleSelect, canManage, specialPermissions }) => {
     const [editModal, setEditModal] = useState(false)
     const [viewModal, setViewModal] = useState(false)
     const [deleteModal, setDeleteModal] = useState(false)
@@ -314,6 +315,7 @@ const Notice = ({ detail, isSelected, onToggleSelect, canManage }) => {
                 data={detail}
                 modal={editModal}
                 handleClose={() => setEditModal(false)}
+                specialPermissions={specialPermissions}
             />
             <ViewDetailsModal
                 open={viewModal}
@@ -329,8 +331,14 @@ const Notice = ({ detail, isSelected, onToggleSelect, canManage }) => {
     )
 }
 
-const DataDisplay = ({ data }) => {
+const DataDisplay = ({ data, specialPermissions }) => {
     const { data: session } = useSession()
+    const effectiveSpecialPerms = useMemo(() => {
+        const source = Array.isArray(specialPermissions)
+            ? specialPermissions
+            : (session?.user?.specialPermissions || []);
+        return source.map((p) => String(p).toLowerCase().trim()).filter(Boolean);
+    }, [specialPermissions, session?.user?.specialPermissions]);
     const [details, setDetails] = useState([])
     const [initialData, setInitialData] = useState(data)
     const [page, setPage] = useState(0)
@@ -372,15 +380,15 @@ const DataDisplay = ({ data }) => {
         else if (session.user.role === 'TENDER_NOTICE_ADMIN') baseTypes.push('tender');
         else if (session.user.role === 'EXAM_ADMIN') baseTypes.push('exam');
 
-        const special = (session.user.specialPermissions || [])
-            .map((p) => String(p).toLowerCase())
-            .filter((p) => !['events', 'guest-lectures', 'institute-lectures'].includes(p));
+        const special = effectiveSpecialPerms.filter(
+            (p) => !NON_NOTICE_PERMISSIONS.includes(p)
+        );
         return Array.from(new Set([...baseTypes, ...special]));
-    }, [session]);
+    }, [session, effectiveSpecialPerms]);
 
     const manageableNotices = useMemo(() => {
-        return (details || []).filter(notice => canUserManageNotice(notice, session));
-    }, [details, session]);
+        return (details || []).filter(notice => canUserManageNotice(notice, session, effectiveSpecialPerms));
+    }, [details, session, effectiveSpecialPerms]);
 
     const manageableIds = useMemo(() => {
         return manageableNotices.map(notice => notice.id);
@@ -445,6 +453,11 @@ const DataDisplay = ({ data }) => {
 
     useEffect(() => {
         if (!filterQuery) {
+            if (session?.user && session.user.role !== 'SUPER_ADMIN' && allowedNoticeTypes.length === 0) {
+                setDetails([]);
+                return;
+            }
+
             let body = {
                 from: page * rowsPerPage,
                 to: (page + 1) * rowsPerPage,
@@ -543,17 +556,17 @@ const DataDisplay = ({ data }) => {
         }
 
         if (session?.user?.role === 'ACADEMIC_ADMIN') {
-            const special = (session?.user?.specialPermissions || [])
-                .map((p) => String(p).toLowerCase())
-                .filter((p) => !['events', 'guest-lectures', 'institute-lectures'].includes(p));
+            const special = effectiveSpecialPerms.filter(
+                (p) => !NON_NOTICE_PERMISSIONS.includes(p)
+            );
             if (special.length > 0) return 'Academic & Delegated Notices';
             return 'Academic Notices';
         }
 
         if (session?.user?.role === 'DEPT_ADMIN') {
-            const special = (session?.user?.specialPermissions || [])
-                .map((p) => String(p).toLowerCase())
-                .filter((p) => !['events', 'guest-lectures', 'institute-lectures'].includes(p));
+            const special = effectiveSpecialPerms.filter(
+                (p) => !NON_NOTICE_PERMISSIONS.includes(p)
+            );
             if (special.length > 0) return `${session.user.department} & Delegated Notices`;
             return `${session.user.department} Notices`;
         }
@@ -745,7 +758,8 @@ const DataDisplay = ({ data }) => {
                                     detail={notice} 
                                     isSelected={selectedIds.includes(notice.id)}
                                     onToggleSelect={handleToggleSelect}
-                                    canManage={canUserManageNotice(notice, session)}
+                                    canManage={canUserManageNotice(notice, session, effectiveSpecialPerms)}
+                                    specialPermissions={effectiveSpecialPerms}
                                 />
                             ))
                         ) : (
@@ -780,6 +794,7 @@ const DataDisplay = ({ data }) => {
             <AddForm 
                 modal={addModal}
                 handleClose={() => setAddModal(false)}
+                specialPermissions={effectiveSpecialPerms}
             />
 
             {/* Batch Delete Confirmation Dialog */}

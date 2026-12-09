@@ -7,7 +7,7 @@ import { deleteS3File, extractS3KeyFromUrl } from '@/lib/utils'
 import { invalidateProfileIfNeeded } from '@/lib/profileCache'
 import { invalidatePublicationsCache } from '@/lib/publicationsCache';
 import { PUBLICATION_TYPES } from '../../../lib/const'
-import { getFacultySpecialPermissions } from '@/lib/specialPermissions'
+import { resolveUserSpecialPermissions } from '@/lib/specialPermissions'
 
 export async function POST(request) {
   const session = await getServerSession(authOptions)
@@ -33,11 +33,7 @@ export async function POST(request) {
         );
       }
 
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const deleteNoticeById = async (noticeId) => {
         const notice = await query(
@@ -161,11 +157,7 @@ export async function POST(request) {
     }
 
     if (type === 'guest_lecture') {
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const canDeleteGuestLecture = 
         session.user.role === 'SUPER_ADMIN' ||
@@ -189,11 +181,7 @@ export async function POST(request) {
     }
 
     if (type === 'institute_lecture') {
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const canDeleteInstituteLecture = 
         session.user.role === 'SUPER_ADMIN' ||
@@ -217,11 +205,7 @@ export async function POST(request) {
     }
 
     if (type === 'event') {
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const canDeleteEvent = 
         session.user.role === 'SUPER_ADMIN' ||
@@ -254,11 +238,7 @@ export async function POST(request) {
         );
       }
 
-      const dbPerms = await getFacultySpecialPermissions(session.user.email);
-      const userSpecialPerms = Array.from(new Set([
-        ...(session.user.specialPermissions || []),
-        ...dbPerms
-      ])).map(p => String(p).toLowerCase());
+      const userSpecialPerms = await resolveUserSpecialPermissions(session);
 
       const userDept = session.user.department?.trim().toLowerCase();
       const isSuperAdmin = session.user.role === 'SUPER_ADMIN';
